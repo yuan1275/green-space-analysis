@@ -1,0 +1,513 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <!-- 确保Turf.js在最前面加载 -->
+    <script src="https://unpkg.com/@turf/turf@6/turf.min.js"></script>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>城市空间分析系统</title>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { 
+            font-family: 'Microsoft YaHei', Arial, sans-serif; 
+            background: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%);
+            min-height: 100vh;
+        }
+        
+        .container { 
+            display: flex; 
+            height: 100vh; 
+            padding: 10px;
+            gap: 10px;
+        }
+        
+        #map { 
+            flex: 1; 
+            border-radius: 15px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+            overflow: hidden;
+            border: 3px solid #2c3e50;
+        }
+        
+        .sidebar { 
+            width: 380px; 
+            background: linear-gradient(145deg, #2c3e50, #34495e);
+            padding: 25px;
+            overflow-y: auto;
+            border-radius: 15px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.3);
+            color: white;
+        }
+        
+        .logo { 
+            font-size: 28px; 
+            font-weight: bold; 
+            color: #2ecc71; 
+            margin-bottom: 25px;
+            text-align: center;
+            text-shadow: 0 2px 4px rgba(0,0,0,0.3);
+            padding-bottom: 15px;
+            border-bottom: 2px solid #3498db;
+        }
+        
+        .control-group { 
+            margin-bottom: 30px; 
+            padding: 20px;
+            background: rgba(255,255,255,0.1);
+            border-radius: 10px;
+            border-left: 4px solid #3498db;
+        }
+        
+        .control-group h3 { 
+            color: #ecf0f1; 
+            margin-bottom: 15px; 
+            font-size: 18px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        
+        .control-group h3::before {
+            content: "▶";
+            color: #2ecc71;
+            font-size: 14px;
+        }
+        
+        button, .btn { 
+            background: linear-gradient(to right, #3498db, #2980b9);
+            color: white; 
+            border: none; 
+            padding: 12px 20px; 
+            border-radius: 8px; 
+            cursor: pointer; 
+            width: 100%; 
+            margin: 8px 0;
+            transition: all 0.3s ease;
+            font-size: 15px;
+            font-weight: bold;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+        }
+        
+        button:hover { 
+            background: linear-gradient(to right, #2980b9, #1c5a7a);
+            transform: translateY(-2px);
+            box-shadow: 0 6px 12px rgba(0,0,0,0.2);
+        }
+        
+        .btn-danger { 
+            background: linear-gradient(to right, #e74c3c, #c0392b); 
+        }
+        
+        .btn-danger:hover { 
+            background: linear-gradient(to right, #c0392b, #a93226); 
+        }
+        
+        .btn-success { 
+            background: linear-gradient(to right, #2ecc71, #27ae60); 
+        }
+        
+        .btn-success:hover { 
+            background: linear-gradient(to right, #27ae60, #219653); 
+        }
+        
+        .btn-warning {
+            background: linear-gradient(to right, #f39c12, #e67e22);
+        }
+        
+        .btn-warning:hover {
+            background: linear-gradient(to right, #e67e22, #d35400);
+        }
+        
+        .result { 
+            background: rgba(255,255,255,0.15); 
+            padding: 15px; 
+            border-radius: 8px; 
+            margin-top: 15px; 
+            border-left: 4px solid #3498db;
+            font-size: 14px;
+            line-height: 1.5;
+        }
+        
+        input, select { 
+            width: 100%; 
+            padding: 10px; 
+            margin: 8px 0; 
+            border: 2px solid #34495e; 
+            border-radius: 8px;
+            background: rgba(255,255,255,0.9);
+            font-size: 14px;
+        }
+        
+        input:focus, select:focus {
+            outline: none;
+            border-color: #3498db;
+            box-shadow: 0 0 0 3px rgba(52, 152, 219, 0.3);
+        }
+        
+        .layer-control { 
+            display: flex; 
+            align-items: center; 
+            margin: 8px 0;
+            padding: 8px;
+            background: rgba(255,255,255,0.1);
+            border-radius: 6px;
+        }
+        
+        .layer-control input { 
+            width: auto; 
+            margin-right: 15px;
+            transform: scale(1.3);
+        }
+        
+        .layer-control label {
+            flex: 1;
+            cursor: pointer;
+        }
+        
+        .button-group {
+            display: flex;
+            gap: 10px;
+            margin-top: 10px;
+        }
+        
+        .button-group button {
+            flex: 1;
+            margin: 0;
+        }
+        
+        hr {
+            border: none;
+            height: 1px;
+            background: rgba(255,255,255,0.2);
+            margin: 15px 0;
+        }
+        
+        /* 响应式设计 */
+        @media (max-width: 1024px) {
+            .container {
+                flex-direction: column;
+            }
+            
+            .sidebar {
+                width: 100%;
+                height: auto;
+                max-height: 50vh;
+            }
+            
+            #map {
+                height: 50vh;
+            }
+        }
+        
+        /* 滚动条美化 */
+        .sidebar::-webkit-scrollbar {
+            width: 8px;
+        }
+        
+        .sidebar::-webkit-scrollbar-track {
+            background: rgba(255,255,255,0.1);
+            border-radius: 4px;
+        }
+        
+        .sidebar::-webkit-scrollbar-thumb {
+            background: #3498db;
+            border-radius: 4px;
+        }
+        
+        .sidebar::-webkit-scrollbar-thumb:hover {
+            background: #2980b9;
+        }
+        
+        /* 类别按钮特殊样式 */
+        .category-btn-green {
+            background: linear-gradient(to right, #27ae60, #219653) !important;
+        }
+        
+        .category-btn-green:hover {
+            background: linear-gradient(to right, #219653, #1e8449) !important;
+        }
+        
+        .category-btn-red {
+            background: linear-gradient(to right, #e74c3c, #c0392b) !important;
+        }
+        
+        .category-btn-red:hover {
+            background: linear-gradient(to right, #c0392b, #a93226) !important;
+        }
+        
+        .category-btn-gray {
+            background: linear-gradient(to right, #7f8c8d, #95a5a6) !important;
+        }
+        
+        .category-btn-gray:hover {
+            background: linear-gradient(to right, #95a5a6, #7f8c8d) !important;
+        }
+        
+        .category-btn-blue {
+            background: linear-gradient(to right, #3498db, #2980b9) !important;
+        }
+        
+        .category-btn-blue:hover {
+            background: linear-gradient(to right, #2980b9, #1c5a7a) !important;
+        }
+        
+        .category-btn-purple {
+            background: linear-gradient(to right, #9b59b6, #8e44ad) !important;
+        }
+        
+        .category-btn-purple:hover {
+            background: linear-gradient(to right, #8e44ad, #7d3c98) !important;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <!-- 地图容器 -->
+        <div id="map"></div>
+        
+        <!-- 侧边栏控制面板 -->
+        <div class="sidebar">
+            <div class="logo">🏙️ 城市空间分析系统</div>
+            
+            <!-- ========== 数据加载控制 ========== -->
+            <div class="control-group">
+                <h3>📊 基础数据加载</h3>
+                <button onclick="loadVectorData()">加载绿地矢量数据</button>
+                <button onclick="loadRasterData()">加载遥感绿地数据</button>
+                <button class="btn-danger" onclick="clearAllLayers()">清空所有图层</button>
+            </div>
+            
+            <!-- ========== 面积计算 ========== -->
+            <div class="control-group">
+                <h3>📐 面积计算</h3>
+                <div class="button-group">
+                    <button onclick="calculateVectorArea()">矢量面积</button>
+                    <button onclick="calculateRasterArea()">遥感面积</button>
+                </div>
+                <div id="areaResult" class="result">
+                    <em>点击上方按钮计算面积</em>
+                </div>
+            </div>
+            
+            <!-- ========== 叠加分析 ========== -->
+            <div class="control-group">
+                <h3>🔍 叠加分析</h3>
+                <label>缓冲距离（米）:</label>
+                <input type="number" id="bufferDistance" value="500" min="0" step="100" placeholder="建议500-2000米">
+                <div class="button-group">
+                    <button class="btn-success" onclick="performOverlapAnalysis()">执行叠加分析</button>
+                    <button class="btn-warning" onclick="testOverlapWithDifferentBuffers()">测试不同距离</button>
+                </div>
+                <div id="overlapResult" class="result">
+                    <em>先加载数据，再设置缓冲距离进行叠加分析</em>
+                </div>
+            </div>
+            
+            <!-- ========== 城市数据加载 ========== -->
+            <div class="control-group">
+                <h3>🌆 城市数据加载</h3>
+                <div class="button-group">
+                    <button onclick="loadAllCityData()">加载所有城市数据</button>
+                </div>
+                <div class="button-group">
+                    <button onclick="loadDataByCategory('绿地')" class="category-btn-green">绿地数据</button>
+                    <button onclick="loadDataByCategory('建筑')" class="category-btn-red">建筑数据</button>
+                </div>
+                <div class="button-group">
+                    <button onclick="loadDataByCategory('道路')" class="category-btn-gray">道路数据</button>
+                    <button onclick="loadDataByCategory('水体')" class="category-btn-blue">水体数据</button>
+                </div>
+                <div class="button-group">
+                    <button onclick="loadDataByCategory('土地利用')" class="category-btn-purple">土地利用数据</button>
+                </div>
+                <div id="cityDataResult" class="result">
+                    <em>点击上方按钮加载城市各类数据</em>
+                </div>
+            </div>
+            
+            <!-- ========== 城市数据搜索 ========== -->
+            <div class="control-group">
+                <h3>🔎 城市数据搜索</h3>
+                <input type="text" id="searchName" placeholder="输入关键词，如：郫都区、道路、建筑">
+                <select id="searchCategory" style="margin-bottom: 10px;">
+                    <option value="">全部类别</option>
+                    <option value="绿地">绿地</option>
+                    <option value="建筑">建筑</option>
+                    <option value="道路">道路</option>
+                    <option value="水体">水体</option>
+                    <option value="土地利用">土地利用</option>
+                </select>
+                <div class="button-group">
+                    <button onclick="searchAllCityData()">搜索</button>
+                    <button class="btn-warning" onclick="clearSearchLayer()">清除搜索</button>
+                </div>
+                <div id="searchResult" class="result">
+                    <em>输入关键词搜索城市数据</em>
+                </div>
+            </div>
+            
+            <!-- ========== 图层控制 ========== -->
+            <div class="control-group">
+                <h3>🎨 图层控制</h3>
+                <div class="layer-control">
+                    <input type="checkbox" id="showVector" checked>
+                    <label for="showVector">显示矢量绿地</label>
+                </div>
+                <div class="layer-control">
+                    <input type="checkbox" id="showRaster" checked>
+                    <label for="showRaster">显示遥感绿地</label>
+                </div>
+                <div class="layer-control">
+                    <input type="checkbox" id="showOverlap">
+                    <label for="showOverlap">显示重叠区域</label>
+                </div>
+                <div class="layer-control">
+                    <input type="checkbox" id="showAllCityData" checked>
+                    <label for="showAllCityData">显示所有城市数据</label>
+                </div>
+                <div class="layer-control">
+                    <input type="checkbox" id="showSearchResults" checked>
+                    <label for="showSearchResults" style="color:#e74c3c">显示搜索结果</label>
+                </div>
+                
+                <!-- 颜色说明 -->
+                <div style="margin-top:15px;padding:12px;background:rgba(255,255,255,0.1);border-radius:6px;">
+                    <small style="color:#bdc3c7;display:block;margin-bottom:8px;">📌 图层颜色说明：</small>
+                    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;font-size:12px;">
+                        <div style="display:flex;align-items:center;gap:5px;">
+                            <div style="width:14px;height:14px;background:#27ae60;border-radius:2px;"></div>
+                            <span>绿地</span>
+                        </div>
+                        <div style="display:flex;align-items:center;gap:5px;">
+                            <div style="width:14px;height:14px;background:#e74c3c;border-radius:2px;"></div>
+                            <span>建筑</span>
+                        </div>
+                        <div style="display:flex;align-items:center;gap:5px;">
+                            <div style="width:14px;height:14px;background:#7f8c8d;border-radius:2px;"></div>
+                            <span>道路</span>
+                        </div>
+                        <div style="display:flex;align-items:center;gap:5px;">
+                            <div style="width:14px;height:14px;background:#3498db;border-radius:2px;"></div>
+                            <span>水体</span>
+                        </div>
+                        <div style="display:flex;align-items:center;gap:5px;">
+                            <div style="width:14px;height:14px;background:#9b59b6;border-radius:2px;"></div>
+                            <span>土地利用</span>
+                        </div>
+                        <div style="display:flex;align-items:center;gap:5px;">
+                            <div style="width:14px;height:14px;background:#e74c3c;border-radius:2px;border:2px solid #fff;"></div>
+                            <span>搜索结果</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- ========== 调试工具 ========== -->
+             
+            <div class="control-group">
+                <h3>🐛 调试工具</h3>
+                <div class="button-group">
+                    <button onclick="testVectorAPI()">测试矢量API</button>
+                    <button onclick="testRasterAPI()">测试遥感API</button>
+                </div>
+                <!-- 在 index.html 的调试工具部分添加 -->
+                <div class="button-group">
+                    <button onclick="forceClearAllLayers()" style="background:linear-gradient(to right, #e74c3c, #c0392b);">
+                        强制清理所有图层
+                    </button>
+                    <button onclick="deepDiagnoseMap()" style="background:linear-gradient(to right, #3498db, #2980b9);">
+                        诊断图层问题
+                    </button>
+                </div>
+                
+
+                <div class="button-group">
+                    <button onclick="showDatabaseInfo()">显示数据库信息</button>
+                    <button onclick="testAllCityAPI()">测试城市API</button>
+                </div>
+                <div id="debugResult" class="result">
+                    <em>用于调试API连接</em>
+                </div>
+            </div>
+            
+            <!-- ========== 系统状态 ========== -->
+            <div class="control-group">
+                <h3>ℹ️ 系统状态</h3>
+                <div id="status" class="result" style="font-size: 13px; color: #bdc3c7;">
+                    系统就绪...
+                </div>
+            </div>
+            
+            <!-- ========== 操作提示 ========== -->
+            <div class="control-group" style="background: rgba(46, 204, 113, 0.2); border-left-color: #2ecc71;">
+                <h3>💡 使用提示</h3>
+                <ul style="padding-left: 20px; font-size: 13px; line-height: 1.6;">
+                    <li>1. 先加载数据，再进行计算和分析</li>
+                    <li>2. 叠加分析建议从500米缓冲距离开始测试</li>
+                    <li>3. 搜索支持模糊匹配（如"郫都区"、"建筑"）</li>
+                    <li>4. 点击地图要素查看详细信息</li>
+                    <li>5. 使用图层控制可显示/隐藏不同图层</li>
+                    <li>6. 搜索结果会用红色高亮显示</li>
+                </ul>
+            </div>
+            
+            <!-- ========== 快捷操作 ========== -->
+            <div class="control-group" style="background: rgba(155, 89, 182, 0.2); border-left-color: #9b59b6;">
+                <h3>⚡ 快捷操作</h3>
+                <div class="button-group">
+                    <button onclick="quickSearch('郫都区')">搜索郫都区</button>
+                    <button onclick="quickSearch('道路')" class="category-btn-gray">搜索道路</button>
+                </div>
+                <div class="button-group">
+                    <button onclick="quickSearch('建筑')" class="category-btn-red">搜索建筑</button>
+                    <button onclick="quickSearch('公园')" class="category-btn-green">搜索公园</button>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- JS文件引用 -->
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script src="app.js"></script>
+    
+    <script>
+        // 快捷搜索函数
+        function quickSearch(keyword) {
+            const searchInput = document.getElementById('searchName');
+            if (searchInput) {
+                searchInput.value = keyword;
+                searchAllCityData();
+            }
+        }
+        
+        // 测试城市API函数
+        async function testAllCityAPI() {
+            try {
+                updateStatus('正在测试城市数据API...');
+                const response = await fetch('/api/all-city-data');
+                if (!response.ok) throw new Error(`API错误: ${response.status}`);
+                const data = await response.json();
+                
+                document.getElementById('debugResult').innerHTML = `
+                    <div style="color:#2ecc71">
+                        <strong>✅ 城市数据API连接正常</strong><br>
+                        返回 ${data.features?.length || 0} 个要素<br>
+                        <small>数据表: ${Object.keys(data.metadata?.table_stats || {}).join(', ')}</small>
+                    </div>
+                `;
+                updateStatus(`城市数据API测试成功: ${data.features?.length || 0} 个要素`);
+            } catch (error) {
+                console.error('城市API测试失败:', error);
+                document.getElementById('debugResult').innerHTML = `
+                    <div style="color:#e74c3c">
+                        <strong>❌ 城市数据API连接失败</strong><br>
+                        ${error.message}
+                    </div>
+                `;
+                updateStatus(`城市数据API测试失败: ${error.message}`);
+            }
+        }
+    </script>
+</body>
+</html>

@@ -1,0 +1,49 @@
+/* 可以保持为空，样式已经在index.html的style标签中定义 */
+/* 如果需要额外样式，可以在这里添加 */
+.leaflet-popup-content {
+    font-family: 'Microsoft YaHei', sans-serif;
+}
+/* 叠加分析相关样式 */
+.analysis-control {
+    margin-top: 50px !important;
+}
+
+#buffer-distance {
+    padding: 4px 8px;
+    border: 1px solid #ccc;
+    border-radius: 4px;
+    margin-left: 5px;
+}
+
+#analysis-panel h3 {
+    border-bottom: 1px solid #eee;
+    padding-bottom: 10px;
+    margin-bottom: 15px;
+}
+
+/* 结果高亮样式 */
+.overlap-highlight {
+    animation: pulse 2s infinite;
+}
+
+@keyframes pulse {
+    0% { opacity: 0.4; }
+    50% { opacity: 0.8; }
+    100% { opacity: 0.4; }
+}
+
+/* 响应式设计 */
+@media (max-width: 768px) {
+    .container {
+        flex-direction: column;
+    }
+    
+    .sidebar {
+        width: 100%;
+        height: 40vh;
+    }
+    
+    #map {
+        height: 60vh;
+    }
+}

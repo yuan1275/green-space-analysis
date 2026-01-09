@@ -1,0 +1,26 @@
+{
+  "name": "green-space-analysis",
+  "version": "1.0.0",
+  "description": "�̵ؿռ����ϵͳ",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js",
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "keywords": [
+    "gis",
+    "postgis",
+    "leaflet",
+    "spatial-analysis"
+  ],
+  "author": "",
+  "license": "MIT",
+  "dependencies": {
+    "cors": "^2.8.5",
+    "dotenv": "^17.2.3",
+    "express": "^5.2.1",
+    "helmet": "^8.1.0",
+    "pg": "^8.16.3"
+  }
+}
